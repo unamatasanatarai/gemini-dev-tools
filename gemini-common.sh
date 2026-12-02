@@ -38,18 +38,31 @@ fi
 
 GEMINI_KEY="${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}"
 _gc_legacy_key="${XDG_CONFIG_HOME:-${HOME:-}/.config}/gemini-commit-message/key"
-if [[ -z "${GEMINI_KEY}" && -f "${_gc_legacy_key}" && ! -f "${GEMINI_CRED_FILE}" ]]; then
+if [[ -z "${GEMINI_KEY}" && -f "${_gc_legacy_key}" && ! -e "${GEMINI_CRED_FILE}" && ! -L "${GEMINI_CRED_FILE}" ]]; then
     [[ -d "${GEMINI_CONFIG_DIR}" ]] || mkdir -m 0700 -p "${GEMINI_CONFIG_DIR}" 2>/dev/null
     IFS= read -r _gc_line <"${_gc_legacy_key}"
-    (umask 077 && printf '%s\n' "${_gc_line}" >"${GEMINI_CRED_FILE}") 2>/dev/null
+    _gc_tmp="$(mktemp "${GEMINI_CONFIG_DIR}/credentials.tmp.XXXXXX" 2>/dev/null)"
+    if [[ -n "${_gc_tmp}" ]]; then
+        chmod 0600 "${_gc_tmp}" 2>/dev/null
+        printf '%s\n' "${_gc_line}" >"${_gc_tmp}" 2>/dev/null && mv -f "${_gc_tmp}" "${GEMINI_CRED_FILE}" 2>/dev/null || rm -f "${_gc_tmp}"
+    fi
 fi
 if [[ -z "${GEMINI_KEY}" && -f "${GEMINI_CRED_FILE}" ]]; then
+    _gc_perms="$(stat -f '%Lp' "${GEMINI_CRED_FILE}" 2>/dev/null || stat -c '%a' "${GEMINI_CRED_FILE}" 2>/dev/null)"
+    if [[ -n "${_gc_perms}" && "${_gc_perms}" != "600" && "${_gc_perms}" != "400" ]]; then
+        printf 'Warning: %s has insecure permissions (%s). Expected 0600.\n' "${GEMINI_CRED_FILE}" "${_gc_perms}" >&2
+    fi
     IFS= read -r GEMINI_KEY <"${GEMINI_CRED_FILE}"
 fi
 GEMINI_KEY="${GEMINI_KEY//$'\r'/}"
+GEMINI_KEY="${GEMINI_KEY//$'\n'/}"
 GEMINI_KEY="${GEMINI_KEY#"${GEMINI_KEY%%[![:space:]]*}"}"
 GEMINI_KEY="${GEMINI_KEY%"${GEMINI_KEY##*[![:space:]]}"}"
-unset _gc_line _gc_legacy_key
+if [[ -n "${GEMINI_KEY}" && ! "${GEMINI_KEY}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    printf 'Error: GEMINI_API_KEY contains invalid characters\n' >&2
+    unset GEMINI_KEY
+fi
+unset _gc_line _gc_legacy_key _gc_perms _gc_tmp
 
 # Sorts the named array in place (newest -> oldest), dropping blanks, comments and duplicates.
 # Bash 3.2 compatible: no namerefs or associative arrays.

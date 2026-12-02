@@ -68,13 +68,26 @@ if [[ "${cmd}" == "set" ]]; then
         fi
     fi
     umask 077
-    printf '%s\n' "${key}" 2>/dev/null >"${cred_file}"
+    rm -f "${cred_file}"
+    tmp_cred="$(mktemp "${config_dir}/credentials.tmp.XXXXXX" 2>/dev/null)"
+    if [[ $? -ne 0 || -z "${tmp_cred}" ]]; then
+        printf 'Error: failed to create temporary credentials file in %s\n' "${config_dir}" >&2
+        exit 1
+    fi
+    chmod 0600 "${tmp_cred}" 2>/dev/null
+    printf '%s\n' "${key}" 2>/dev/null >"${tmp_cred}"
     if [[ $? -ne 0 ]]; then
+        rm -f "${tmp_cred}"
         printf 'Error: failed to write credentials file: %s\n' "${cred_file}" >&2
         exit 1
     fi
+    mv -f "${tmp_cred}" "${cred_file}"
+    if [[ $? -ne 0 ]]; then
+        rm -f "${tmp_cred}"
+        printf 'Error: failed to save credentials file: %s\n' "${cred_file}" >&2
+        exit 1
+    fi
     chmod 0700 "${config_dir}" 2>/dev/null
-    chmod 0600 "${cred_file}" 2>/dev/null
     printf 'Gemini API key stored successfully in %s\n' "${cred_file}" >&2
     exit 0
 fi
@@ -93,7 +106,11 @@ if [[ "${cmd}" == "status" ]]; then
     ((${#key} > 8)) && masked="${key:0:4}...${key: -4}"
     printf 'File Status          : Present (mode: %s)\n' "${perms}"
     printf 'Key Configured       : %s (length: %d chars)\n' "${masked}" "${#key}"
-    if [[ "${perms}" != "600" && "${perms}" != "unknown" ]]; then
+    if [[ "${perms}" == "unknown" ]]; then
+        printf '\nWarning: Could not verify permissions on %s.\n' "${cred_file}" >&2
+        exit 0
+    fi
+    if [[ "${perms}" != "600" && "${perms}" != "400" ]]; then
         printf '\nWarning: Permissions (%s) are looser than recommended 0600.\n' "${perms}" >&2
         printf 'Run '\''chmod 0600 "%s"'\'' to secure your key file.\n' "${cred_file}" >&2
         exit 0
@@ -120,6 +137,10 @@ if [[ -z "${key}" ]]; then
     printf 'Error: Credentials file %s is empty.\n' "${cred_file}" >&2
     printf "Run 'gemini-key set' to reconfigure your key.\n" >&2
     exit 1
+fi
+perms="$(stat -f '%Lp' "${cred_file}" 2>/dev/null || stat -c '%a' "${cred_file}" 2>/dev/null)"
+if [[ -n "${perms}" && "${perms}" != "600" && "${perms}" != "400" ]]; then
+    printf 'Warning: %s has insecure permissions (%s). Expected 0600.\n' "${cred_file}" "${perms}" >&2
 fi
 
 if [[ "${cmd}" == "get" ]]; then

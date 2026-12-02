@@ -116,12 +116,13 @@ APP_NAME=""
 TEST_CMD=""
 BUILD_CMD=""
 RELEASE_ASSETS=()
-if [[ -n "${hook_file}" ]]; then
+if [[ "${dry_run}" == false && -n "${hook_file}" ]]; then
     printf '==> Loading release hook: %s\n' "${repo_root}/${hook_file}" >&2
     hook_vars="$(
         unset APP_NAME TEST_CMD BUILD_CMD RELEASE_ASSETS
-        source "./${hook_file}" >&2
-        builtin declare -p APP_NAME TEST_CMD BUILD_CMD RELEASE_ASSETS 2>/dev/null
+        exec 3>&1 1>&2
+        source "./${hook_file}"
+        builtin declare -p APP_NAME TEST_CMD BUILD_CMD RELEASE_ASSETS 2>/dev/null >&3
         exit 0
     )"
     eval "${hook_vars}"
@@ -187,6 +188,13 @@ test_cmd="${expand[0]}"
 build_cmd="${expand[1]}"
 assets=("${expand[@]:2}")
 
+for asset in "${assets[@]}"; do
+    if [[ "${asset}" == -* ]]; then
+        printf 'Error: Release asset path cannot start with a hyphen: %s\n' "${asset}" >&2
+        exit 2
+    fi
+done
+
 if [[ "${dry_run}" == false ]]; then
     if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
         printf 'Error: You have uncommitted changes to tracked files. Commit or stash them before releasing.\n' >&2
@@ -209,18 +217,6 @@ printf '\nRelease notes to be published:\n%s\n%s\n%s\n\n' "${sep}" "${notes_cont
 
 if [[ "${dry_run}" == true ]]; then
     printf '[Dry run] No changes, tags, or releases were performed.\n'
-    exit 0
-fi
-
-if [[ -z "${tty}" ]]; then
-    printf 'Error: Cannot prompt for confirmation without an interactive terminal (/dev/tty).\n' >&2
-    exit 5
-fi
-confirmation=""
-printf "Proceed with release v%s? Type 'yes' to continue: " "${target_version}" >&2
-IFS= read -r confirmation <"${tty}"
-if [[ "${confirmation}" != "yes" ]]; then
-    printf 'Release cancelled. No actions were performed.\n'
     exit 0
 fi
 
@@ -299,7 +295,7 @@ printf '\n==> Publishing GitHub release v%s via gh...\n' "${target_version}"
 gh release create "v${target_version}" \
     --title "${app_name} v${target_version}" \
     --notes-file - \
-    "${assets[@]}" <<<"${notes_content}"
+    -- "${assets[@]}" <<<"${notes_content}"
 if [[ $? -ne 0 ]]; then
     printf 'Error: Failed to publish GitHub release via gh.\n' >&2
     exit 14

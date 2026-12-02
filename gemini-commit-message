@@ -36,6 +36,7 @@ if [[ -z "${diff_data}" ]]; then
     exit 0
 fi
 diff_data="${diff_data:0:100000}"
+diff_data="${diff_data//<\/git_diff>/<\\/git_diff>}"
 
 system_instruction="You are an expert software engineer writing a high-quality Git commit message.
 

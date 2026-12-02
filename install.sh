@@ -24,8 +24,12 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 latest_url="$(curl -sS -w '%{url_effective}' -o /dev/null -L --connect-timeout 10 --max-time 15 "https://github.com/${repo}/releases/latest" 2>/dev/null)"
-release_tag="master"
+release_tag=""
 [[ "${latest_url}" =~ /releases/tag/([^/]+)$ ]] && release_tag="${BASH_REMATCH[1]}"
+if [[ -z "${release_tag}" ]]; then
+    printf 'Error: failed to determine latest release tag from GitHub\n' >&2
+    exit 3
+fi
 base_url="https://raw.githubusercontent.com/${repo}/${release_tag}"
 
 if [[ ! -d "${install_dir}" ]]; then
@@ -44,10 +48,9 @@ if [[ ! -d "${config_dir}" ]]; then
     fi
 fi
 
-tmp_dir="${install_dir}/.gemini-install-$$"
-mkdir -m 0700 "${tmp_dir}"
-if [[ $? -ne 0 ]]; then
-    printf 'Error: failed to create temporary staging directory: %s\n' "${tmp_dir}" >&2
+tmp_dir="$(mktemp -d "${install_dir}/.gemini-install-XXXXXX" 2>/dev/null)"
+if [[ $? -ne 0 || -z "${tmp_dir}" ]]; then
+    printf 'Error: failed to create temporary staging directory in %s\n' "${install_dir}" >&2
     exit 2
 fi
 trap 'rm -rf "${tmp_dir}"' EXIT
