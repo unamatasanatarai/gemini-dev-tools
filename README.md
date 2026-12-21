@@ -252,6 +252,14 @@ ggrel 1.2.0
 ggrel 1.2.0 --dry-run
 ```
 
+#### Release Config (`.release.sh`)
+
+Create a commented `.release.sh` template (app name, test and build commands, release assets) in the current directory:
+
+```bash
+grel init     # or: grel --init, ggrel init, ggrel --init
+```
+
 ---
 
 ## API Documentation

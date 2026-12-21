@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 
+init=false
+[[ "${1:-}" == "init" || "${1:-}" == "--init" ]] && init=true
+
 for arg in "$@"; do
     case "${arg}" in
     -h | --help)
         printf '%s\n' \
             'Usage:' \
             '  ggrel <version> [grel options]' \
+            '  ggrel init | --init  Create a .release.sh template in the current directory.' \
             '' \
             'Generates release notes with gemini-release-notes, saves them to' \
             "  \${XDG_CACHE_HOME:-~/.cache}/gemini/release-notes/<repo>.md" \
@@ -56,6 +60,8 @@ else
     printf 'Error: grel command not found\n' >&2
     exit 10
 fi
+
+[[ "${init}" == true ]] && exec "${grel_cmd}" "$@"
 
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [[ $? -ne 0 || -z "${repo_root}" ]]; then

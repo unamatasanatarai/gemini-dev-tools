@@ -8,7 +8,10 @@ One-shot release command. Generates release notes with [`gemini-release-notes`](
 
 ```bash
 ggrel <version> [grel options]
+ggrel init          # or: ggrel --init
 ```
+
+`ggrel init` is the same as [`grel init`](grel.md#configuration-hooks-releasesh): it creates a `.release.sh` template in the current directory without generating release notes.
 
 ---
 

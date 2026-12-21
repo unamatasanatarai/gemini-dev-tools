@@ -66,6 +66,16 @@ three"
     got="$(cat "${work_dir}/cfg/gemini/rotation" 2>&1)"
     [[ "${got}" == $'gemini-3.8-flash\ngemini-2.5-flash' ]] || fail "gemini-rotate-models --set: ${got}"
 
+    for tool in grel ggrel; do
+        init_dir="${work_dir}/init-${tool}"
+        rm -rf "${init_dir}" && mkdir -p "${init_dir}"
+        (cd "${init_dir}" && "${shell_bin}" "${repo_root}/${tool}" init >/dev/null 2>&1) || fail "${tool} init exit status"
+        "${shell_bin}" -n "${init_dir}/.release.sh" 2>/dev/null || fail "${tool} init: invalid .release.sh"
+        got="$(cd "${init_dir}" && "${shell_bin}" -c 'source ./.release.sh; printf "%s|%s|%s|%s" "${APP_NAME}" "${TEST_CMD}" "${BUILD_CMD}" "${#RELEASE_ASSETS[@]}"' 2>&1)"
+        [[ "${got}" == "init-${tool}|||0" ]] || fail "${tool} init content: ${got}"
+        (cd "${init_dir}" && "${shell_bin}" "${repo_root}/${tool}" --init >/dev/null 2>&1) && fail "${tool} --init overwrote existing file"
+    done
+
     for tool in gemini-key gemini-list-models gemini-rotate-models gemini-prompt gemini-commit-message ggic gemini-release-notes grel ggrel; do
         XDG_CONFIG_HOME="${work_dir}/cfg" "${shell_bin}" "./${tool}" --help >/dev/null 2>&1 || fail "${tool} --help"
     done

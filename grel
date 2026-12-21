@@ -2,6 +2,7 @@
 
 usage='Usage:
   grel <version> [options]
+  grel init | --init     Create a .release.sh template in the current directory.
 
 Arguments:
   <version>              Target version (e.g. 1.0.1 or v1.0.1).
@@ -29,6 +30,50 @@ Configuration Hooks:
 
   ${version} / $version (or ${target_version}) in commands and asset paths
   are replaced with the target version.'
+
+if [[ "${1:-}" == "init" || "${1:-}" == "--init" ]]; then
+    if [[ $# -gt 1 ]]; then
+        printf 'Error: %s takes no arguments.\n' "$1" >&2
+        exit 2
+    fi
+    if [[ -e .release.sh ]]; then
+        printf 'Error: .release.sh already exists in %s\n' "${PWD}" >&2
+        exit 4
+    fi
+    app="${PWD##*/}"
+    {
+        printf '%s\n' \
+            '#!/usr/bin/env bash' \
+            '# Release configuration for grel / ggrel. Sourced from the repository root before each release.' \
+            '# ${target_version} in TEST_CMD, BUILD_CMD and RELEASE_ASSETS is replaced with the release version;' \
+            '# keep those values in single quotes.' \
+            ''
+        printf 'APP_NAME=%q\n' "${app}"
+        printf '%s\n' \
+            '' \
+            '# Pre-release tests; the release aborts if this fails (e.g. '\''npm test'\'', '\''make test'\'').' \
+            "TEST_CMD=''" \
+            '' \
+            '# Build release artifacts after the version bump commit, before tagging. Example:' \
+            "# BUILD_CMD='git archive --format=tar.gz -o \"dist/${app}-\${target_version}.tar.gz\" HEAD'" \
+            "BUILD_CMD=''" \
+            '' \
+            '# Files to attach to the GitHub release.' \
+            'RELEASE_ASSETS=(' \
+            "    # 'dist/${app}-\${target_version}.tar.gz'" \
+            ')'
+    } 2>/dev/null >.release.sh
+    if [[ $? -ne 0 ]]; then
+        printf 'Error: Failed to write %s/.release.sh\n' "${PWD}" >&2
+        exit 8
+    fi
+    printf 'Created %s/.release.sh\n' "${PWD}"
+    top="$(git rev-parse --show-toplevel 2>/dev/null)"
+    if [[ -n "${top}" && "${top}" != "$(pwd -P)" ]]; then
+        printf 'Note: grel reads .release.sh from the repository root (%s), not this directory.\n' "${top}" >&2
+    fi
+    exit 0
+fi
 
 for dep in git gh; do
     if ! command -v "${dep}" >/dev/null 2>&1; then

@@ -8,6 +8,7 @@ Full release automation pipeline. Consumes release notes (from [`gemini-release-
 
 ```bash
 grel <version> [options]
+grel init          # or: grel --init
 ```
 
 ---
@@ -59,6 +60,8 @@ grel <version> [options]
 Instead of repeatedly specifying CLI options for every release, you can create a `.release.sh` (or `.git-release.sh`) file in the root of the repository. `grel` automatically sources this file if present.
 
 The hook is executable code: only run `grel` (including `--dry-run`) in repositories you trust. `grel --help` and invocations with invalid arguments never load the hook. The hook is sourced in a subshell (its output goes to stderr) and only the variables listed below are imported, so it cannot alter `grel`'s internal state.
+
+Run `grel init` (or `grel --init`) to create a commented `.release.sh` template in the current directory, with `APP_NAME` set to the directory name. It never overwrites an existing `.release.sh` and does not need `gh` or a Git repository. Run it from the repository root: that is where `grel` looks for the hook (it prints a note when run elsewhere inside a repository).
 
 Supported variables:
 - `APP_NAME`: Application name used in release titles and tags.
